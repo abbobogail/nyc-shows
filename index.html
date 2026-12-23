@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.mzstatic.com; connect-src 'self' https://*.supabase.co https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<meta name="description" content="NYC shows, and who’s going.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Who’s got tickets?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="home">
+<div id="lst"><div class="wrap bar2"><p id="note"></p><span class="btns"><button class="pop" id="gbtn" hidden></button><button class="pop theme"></button></span></div></div>
+<header><div class="wrap">
+ <div><div class="sign"><p id="pre">bassheads presents...</p><h1>Who’s got tickets?</h1><p id="sub"><span>NYC show calendar</span><span id="spon">sponsored by beatbox</span></p></div>
+ <div class="facts"><p id="sum">Loading shows…</p><p id="far"></p><p id="upd"></p></div></div>
+ <div>
+  <div class="mon"><h2 id="mname" aria-live="polite"></h2><button class="pop" id="prev" aria-label="Previous month">‹</button><button class="pop" id="next" aria-label="Next month">›</button></div>
+  <div class="grid" id="cal"></div>
+ </div>
+</div><div class="eq" id="eq" aria-hidden="true"></div></header>
+<main class="wrap2">
+ <details id="board"><summary><h2>Leaderboard</h2><span id="lead"></span></summary><ol id="ranks"></ol><p id="rule">Honor system: a show you marked Going counts the day after it happens.</p></details>
+ <div class="col">
+ <div class="tools">
+  <div class="chips" id="chips" role="group" aria-label="Genre"></div>
+  <div class="quick"><button class="pop" id="fresh" aria-pressed="false">Added since Sunday</button><button class="pop" id="any" aria-pressed="false">Friends’ plans</button><button class="pop" id="festbtn">My festivals</button><button class="pop" id="mebtn">Join or sign in</button></div>
+  <div id="crew" role="group" aria-label="Friends" hidden></div>
+  <div id="whobar" hidden></div>
+  <div class="row"><input class="in" id="q" type="search" placeholder="Search artist or venue" aria-label="Search artist or venue"><select class="in" id="ven" aria-label="Venue"><option value="">All venues</option></select></div>
+  <div id="state"><span id="count" aria-live="polite"></span><button class="lk" id="clear" hidden>Clear filters</button></div>
+ </div>
+ <div id="list"></div><button class="pop" id="more" hidden>Show more dates</button>
+ </div>
+</main>
+<footer><div class="wrap">Artist shows and DJ sets are split by venue: electronic music at a concert venue is an artist show, and at a nightclub it is a DJ set. Only the groups you share with can see your plans. Listings can change, so check the ticket page before you go. <span id="ver">Version: groups 1.</span></div></footer>
+</div>
+<section id="page" hidden><div class="wrap"><div class="bk"><button class="pop" id="back">‹ All shows</button><button class="pop theme"></button></div><div id="pg"></div></div></section>
+<dialog id="dlg" aria-label="Profile and groups"><div id="dc"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
