@@ -3,7 +3,7 @@ Usage: python3 build_listings.py shows.json meta.json"""
 import json, re, sys
 from pathlib import Path
 
-KEEP = ['id', 'date', 'time', 'title', 'lineup', 'venue', 'genre', 'kind', 'status', 'url', 'first_seen', 'baseline']
+KEEP = ['id', 'date', 'time', 'title', 'lineup', 'venue', 'genre', 'kind', 'status', 'url', 'onsale', 'first_seen', 'baseline']
 shows = json.load(open(sys.argv[1], encoding='utf-8'))
 meta = json.load(open(sys.argv[2], encoding='utf-8'))
 out = Path(__file__).with_name('listings.json')
