@@ -67,11 +67,16 @@ create table if not exists wg_fests (
   fest_id text not null, name text not null, start_on date not null, end_on date not null,
   primary key (person_id, fest_id)
 );
+create table if not exists wg_extras (     -- who has a spare ticket
+  person_id uuid not null references wg_people on delete cascade,
+  show_id text not null, show jsonb, updated_at timestamptz not null default now(),
+  primary key (person_id, show_id)
+);
 create table if not exists wg_lookups (key text primary key, data jsonb not null, at timestamptz not null default now());
 create table if not exists wg_loads (id bigint generated always as identity primary key, chunk text not null);
 
 do $$ declare t text; begin
-  foreach t in array array['people','groups','members','sessions','plans','about','ratings','music','fests','lookups','loads'] loop
+  foreach t in array array['people','groups','members','sessions','plans','about','ratings','music','fests','extras','lookups','loads'] loop
     execute format('alter table wg_%I enable row level security', t);
     execute format('revoke all on wg_%I from anon, authenticated', t);
   end loop;
@@ -135,9 +140,11 @@ begin
         'reset', me = (select owner from wg_groups where id = g) and p.home_group = g and p.id <> me) order by p.created_at)
       from wg_people p left join wg_members m on m.person_id = p.id and m.group_id = g where m.person_id is not null or p.id = me), '[]'),
     'plans', coalesce((select jsonb_agg(jsonb_build_object('p', person_id, 's', show_id, 'st', status)) from wg_plans where person_id = any(vis)), '[]'),
-    'past', coalesce((select jsonb_agg(show) from (select distinct on (show_id) show from wg_plans where person_id = any(vis) and show is not null order by show_id, updated_at) s), '[]'),
+    'past', coalesce((select jsonb_agg(show) from (select distinct on (show_id) show from (select show_id, show, updated_at from wg_plans where person_id = any(vis) and show is not null
+      union all select show_id, show, updated_at from wg_extras where person_id = any(vis) and show is not null) u order by show_id, updated_at) s), '[]'),
     'about', coalesce((select jsonb_agg(jsonb_build_object('p', person_id, 'venue', venue, 'genres', genres, 'bio', bio)) from wg_about where person_id = any(vis)), '[]'),
     'ratings', coalesce((select jsonb_agg(jsonb_build_object('p', person_id, 's', show_id, 'n', stars, 'note', note)) from wg_ratings where person_id = any(vis)), '[]'),
+    'extras', coalesce((select jsonb_agg(jsonb_build_object('p', person_id, 's', show_id)) from wg_extras where person_id = any(vis)), '[]'),
     'fests', coalesce((select jsonb_agg(jsonb_build_object('p', person_id, 'i', fest_id, 'n', name, 'a', start_on, 'b', end_on)) from wg_fests where person_id = any(vis)), '[]'));
 end $$;
 
@@ -218,6 +225,14 @@ begin
       insert into wg_plans (person_id, show_id, status, show) values (me, p->>'show', p->>'status', wg_show(p->'info', p->>'show'))
         on conflict (person_id, show_id) do update set status = excluded.status, show = coalesce(excluded.show, wg_plans.show), updated_at = now();
     else delete from wg_plans where person_id = me and show_id = p->>'show'; end if;
+
+  elsif p_action = 'extra' then
+    if not wg_showid(p->>'show') then return wg_no('Unknown show.'); end if;
+    if coalesce((p->>'on')::boolean, false) then
+      if (select count(*) from wg_extras where person_id = me) >= 200 then return wg_no('That''s a lot of extra tickets. Remove a few first.'); end if;
+      insert into wg_extras (person_id, show_id, show) values (me, p->>'show', wg_show(p->'info', p->>'show'))
+        on conflict (person_id, show_id) do update set show = coalesce(excluded.show, wg_extras.show), updated_at = now();
+    else delete from wg_extras where person_id = me and show_id = p->>'show'; end if;
 
   elsif p_action = 'about' then
     insert into wg_about values (me, wg_text(p->>'venue', 80), wg_text(p->>'genres', 200), wg_text(p->>'bio', 280))
@@ -376,6 +391,9 @@ begin
   insert into wg_music select p.id, x->>'aid', x->>'a', x->>'i', x->>'t', coalesce(x->>'al', ''), coalesce(x->>'art', ''), x->>'r', now()
     from jsonb_array_elements(d->'music') x join wg_people p on p.old_id = x->>'p' where x->>'r' in ('love', 'like', 'meh', 'never') on conflict do nothing;
   insert into wg_fests select p.id, x->>'i', x->>'n', (x->>'a')::date, (x->>'b')::date from jsonb_array_elements(d->'fests') x join wg_people p on p.old_id = x->>'p' where x->>'a' ~ '^\d{4}-\d\d-\d\d$' and x->>'b' ~ '^\d{4}-\d\d-\d\d$' on conflict do nothing;
+  insert into wg_extras (person_id, show_id, show)
+    select p.id, x->>'s', (select wg_show(s, x->>'s') from jsonb_array_elements(d->'past') s where s->>'id' = x->>'s' limit 1)
+    from jsonb_array_elements(coalesce(d->'extras', '[]')) x join wg_people p on p.old_id = x->>'p' where wg_showid(x->>'s') on conflict do nothing;
   update wg_groups set owner = (select person_id from wg_members where group_id = g order by joined_at limit 1) where id = g and owner is null;
   delete from wg_loads;
   return query select x.name, x.code, p.name, (select count(*) from wg_members m where m.group_id = x.id), (select count(*) from wg_plans) from wg_groups x left join wg_people p on p.id = x.owner where x.id = g;

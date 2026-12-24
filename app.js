@@ -11,20 +11,21 @@ async function call(fn,body){
   const j=await r.json();
   if(j&&j.signedOut&&sess.token&&body.p_token===sess.token){sess.token='';keep();group(EMPTY);if(view.v==='person')nav('home');else draw()}
   if(j&&j.error)throw Error(j.error);return j}
-const EMPTY={me:'',groups:[],people:[],plans:[],about:[],ratings:[],past:[],fests:[]};
+const EMPTY={me:'',groups:[],people:[],plans:[],about:[],ratings:[],past:[],fests:[],extras:[]};
 const fresh=()=>sess.token?call('wg_state',{p_token:sess.token,p_group:sess.group}):Promise.resolve(EMPTY);
 // If someone switched groups while this was on its way, get the group they're looking at now instead.
 async function act(action,p){const at=sess.group,r=await call('wg_act',{p_token:sess.token,p_group:at,p_action:action,p});return r.people&&sess.group!==at?fresh():r}
 const FN={getGroup:async()=>{const at=sess.group,r=await fresh();return sess.group!==at?fresh():r},
   setPlan:(m,id,st,info)=>act('plan',{show:id,status:st,info}),saveAbout:(m,venue,genres,bio)=>act('about',{venue,genres,bio}),
   rateShow:(m,id,stars,note)=>act('rate',{show:id,stars,note}),saveFestival:(m,f,on)=>act('fest',{...f,on}),
+  setExtra:(m,id,on,info)=>act('extra',{show:id,on,info}),
   saveMusic:(m,artist,name,items)=>act('music',{artist:String(artist),name,items}).then(r=>r.music),
   getMusic:a=>sess.token?call('wg_ears',{p_token:sess.token,p_group:sess.group,p_artist:String(a),p_person:null}).then(r=>r.music):Promise.resolve([]),
   getLoved:p=>call('wg_ears',{p_token:sess.token,p_group:sess.group,p_artist:null,p_person:p}).then(r=>r.music),
   findMusic:(path,p)=>sess.token?call('wg_lookup',{p_token:sess.token,p_path:path,p}).then(r=>r.results):Promise.reject(Error('not signed in'))};
 const api=(f,...a)=>FN[f](...a);
 const FACES='🐸 🦊 🐙 🐻 🐯 🐨 🦄 🐝 🦋 🐢 🦩 🐳 🍒 🍋 🌵 🍄 🌈 🔥 ⭐ 🌙 🪩 🎧 🎸 🥁 🐀 🍕 🔊 👽 🦖 🪲 🕺 🧃 🐼'.split(' '),COL=['#ffd6e8','#ffe08a','#bfe8c9','#bcdcff','#dccbff','#ffc9a8'];
-let people=[],plans=[],about=[],ratings=[],past=[],raw=[],me='',F=false,want=null,busy={},ver=0;
+let people=[],plans=[],extras=[],soon=[],K=false,X=false,about=[],ratings=[],past=[],raw=[],me='',F=false,want=null,busy={},ver=0;
 const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const day=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
@@ -33,7 +34,8 @@ const ART='Electronic: artist shows',DJ='Electronic: DJ sets';
 const genre=s=>s.genre==='Electronic'?(s.kind==='club'?DJ:ART):s.genre||'Other';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let all=[],G='',V='',Q='',D='',N=false,W='',home0='',shown=20,cur=today.slice(0,7),months=[];
-const base=()=>all.filter(s=>(!N||s.isNew)&&(!F||plans.some(p=>p.s===s.id))&&(!W||plans.some(p=>p.p===W&&p.s===s.id))&&(!G||s.g===G)&&(!V||s.venue===V)&&(!Q||(s.title+' '+s.lineup+' '+s.venue).toLowerCase().includes(Q)));
+const both=()=>[...all,...soon].sort((a,b)=>a.date.localeCompare(b.date)||a.venue.localeCompare(b.venue));
+const base=()=>(K?soon:Q||V||F||W||X?both():all).filter(s=>(!X||extras.some(x=>x.s===s.id))&&(!N||s.isNew)&&(!F||plans.some(p=>p.s===s.id))&&(!W||plans.some(p=>p.p===W&&p.s===s.id))&&(!G||s.g===G)&&(!V||s.venue===V)&&(!Q||(s.title+' '+s.lineup+' '+s.venue).toLowerCase().includes(Q)));
 const avatar=(p,c)=>{const e=el('span','av '+(c||''),p.avatar||'🙂');e.style.background=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#dccbff';return e};
 const names=a=>a.map(p=>p.id===me?'You':p.name).join(', ');
 // Ticket stock, one colour per genre
@@ -52,9 +54,34 @@ function info(id){
   return{id,date:id.slice(0,10),time:'',title:t.charAt(0).toUpperCase()+t.slice(1),lineup:'',venue:v||'',genre:'',kind:'',url:''}}
 const over=id=>id.slice(0,10)<today;
 let slam='';
+// When tickets go on sale, read from the scan's note, such as "Jan 18, 2027, 2 PM"
+function sale(s){
+  const t=String(s.onsale||''),now=new Date,out=[];
+  for(const m of t.matchAll(/(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d?):(\d\d))?/g))out.push({d:new Date(+m[1],m[2]-1,+m[3],m[4]?+m[4]:23,m[4]?+m[5]:59),t:!!m[4]});
+  for(const m of t.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?(?:,? (?:at )?(\d{1,2})(?::(\d\d))? ?([ap])\.?m)?/gi)){
+    const mo='janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1].toLowerCase())/3,h=m[4]?m[4]%12+(m[6].toLowerCase()==='p'?12:0):23;let y=+m[3];
+    if(!y){y=now.getFullYear();if(new Date(y,mo,+m[2]+60)<now)y++}
+    out.push({d:new Date(y,mo,+m[2],h,m[4]?+(m[5]||0):59),t:!!m[4]})}
+  out.sort((a,b)=>a.d-b.d);return out.find(x=>x.d>now)||null}
+const saleText=x=>x.d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(x.t?' at '+x.d.toLocaleTimeString('en-US',{hour:'numeric',minute:x.d.getMinutes()?'2-digit':undefined}):'');
+function saleNote(s){
+  if(s.status!=='soon'||over(s.id))return[];const x=sale(s),p=el('p','sale');
+  if(x){const n=Math.round((new Date(x.d.getFullYear(),x.d.getMonth(),x.d.getDate())-day(today))/864e5);p.classList.add('set');p.append(el('b','','On sale '+saleText(x)),n===0?'That’s today':n===1?'That’s tomorrow':'In '+n+' days')}
+  else p.append('Tickets not confirmed yet. They may already be on sale, so tap to check.');return[p]}
+const spare=id=>extras.some(x=>x.p===me&&x.s===id);
+async function extra(id){
+  if(!me){after=()=>extra(id);want=null;return ask()}
+  if(busy[id])return;const old=extras,on=!spare(id),s=info(id);busy[id]=1;ver++;
+  extras=extras.filter(x=>!(x.p===me&&x.s===id));if(on)extras=[...extras,{p:me,s:id}];draw();
+  try{const g=await api('setExtra',me,id,on,{id,date:s.date,title:s.title,lineup:s.lineup,venue:s.venue,genre:s.genre,kind:s.kind,url:s.url});delete busy[id];if(!Object.keys(busy).length)group(g)}
+  catch(e){delete busy[id];extras=old;say('That didn’t save. '+msg(e))}
+  draw()}
 function planBar(s){
   const w=el('div','plan'),mine=mineOn(s.id);
   if(!over(s.id))[['interested','Interested'],['going','Going']].forEach(([k,t])=>{const b=pop(t,()=>{slam=k==='going'&&mine!==k?s.id:'';plan(s.id,mine===k?'':k)});b.setAttribute('aria-pressed',mine===k);b.setAttribute('aria-label',t+': '+s.title);b.disabled=!!busy[s.id];w.append(b)});
+  if(!over(s.id)){const b=pop('Have an extra',()=>extra(s.id));b.setAttribute('aria-pressed',spare(s.id));b.setAttribute('aria-label','Have an extra ticket: '+s.title);b.disabled=!!busy[s.id];w.append(b);
+    const a=extras.filter(x=>x.s===s.id).map(x=>who(x.p)).filter(Boolean);
+    if(a.length){const d=el('div','who xt'),i=el('span');a.slice(0,6).forEach(p=>i.append(avatar(p,'s')));d.append(i,el('span','','Extra ticket: '+names(a)));w.append(d)}}
   [['going',over(s.id)?'Went':'Going'],['interested','Interested']].forEach(([k,t])=>{
     const a=plans.filter(p=>p.s===s.id&&p.st===k).map(p=>who(p.p)).filter(Boolean);
     if(!a.length)return;const d=el('div','who'),i=el('span');a.slice(0,6).forEach(p=>i.append(avatar(p,'s')));d.append(i,el('span','',t+': '+names(a)));w.append(d)});
@@ -65,21 +92,21 @@ function ticket(s,solo){
   if(s.lineup&&s.lineup!==s.title)t.append(el('p','',s.lineup));
   t.append(el('p','v',[solo?fmt(s.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'',s.venue,s.time].filter(Boolean).join(', ')));
   if(s.genre)t.append(el('p','',genre(s)));
-  t.append(...warn(s),planBar(s));a.append(t);
+  t.append(...saleNote(s),...warn(s),planBar(s));a.append(t);
   if(mineOn(s.id)==='going'){a.classList.add('gng');const m=el('span','stamp'+(slam===s.id?' slam':''),over(s.id)?'WENT':'GOING');m.setAttribute('aria-hidden','true');a.append(m);if(slam===s.id)setTimeout(()=>slam='',400)}
-  const ok=/^https:\/\//.test(s.url)&&!over(s.id),u=el(ok?'a':'div','st',ok?(/\bra\.co\//.test(s.url)?'See on RA':'Get tickets'):over(s.id)?'Admitted':'Admit one');
+  const ok=/^https:\/\//.test(s.url)&&!over(s.id),u=el(ok?'a':'div','st',ok?(s.status==='soon'?(sale(s)?'Sale info':'Check tickets'):/\bra\.co\//.test(s.url)?'See on RA':'Get tickets'):over(s.id)?'Admitted':'Admit one');
   if(ok){u.href=s.url;u.target='_blank';u.rel='noopener';u.setAttribute('aria-label',u.textContent+': '+s.title)}
   a.append(u);
   if(!solo){a.style.cursor='pointer';a.onclick=e=>{if(!e.target.closest('button,a'))nav('show',s.id)}}
   return a}
 // Show one person's plans, starting from the month of their first one
 function focusOn(id){
-  if(id&&!W)home0=cur;W=id;F=false;D='';shown=20;
-  const f=id&&all.find(s=>plans.some(p=>p.p===id&&p.s===s.id));if(f)cur=f.date.slice(0,7);else if(!id&&home0)cur=home0;
+  if(id&&!W)home0=cur;W=id;F=K=X=false;D='';shown=20;
+  const f=id&&both().find(s=>plans.some(p=>p.p===id&&p.s===s.id));if(f)cur=f.date.slice(0,7);else if(!id&&home0)cur=home0;
   draw();const b=$('crew').querySelector(id?'[aria-pressed=true]':'button');if(b)b.focus({preventScroll:true})}
 function whoBar(){
   const b=$('whobar'),p=who(W);b.hidden=!p;if(!p)return b.replaceChildren();
-  const own=p.id===me,n=k=>plans.filter(x=>x.p===W&&x.st===k&&all.some(s=>s.id===x.s)).length,g=n('going'),i=n('interested'),t=el('div','g');
+  const own=p.id===me,n=k=>plans.filter(x=>x.p===W&&x.st===k&&(all.some(s=>s.id===x.s)||soon.some(s=>s.id===x.s))).length,g=n('going'),i=n('interested'),t=el('div','g');
   t.append(el('b','',own?'Your plans':p.name+'’s plans'),el('span','',g||i?[g&&g+' going',i&&i+' interested'].filter(Boolean).join(', '):p.hid&&!own?'Kept private in this group':'Nothing yet'));
   const x=pop('✕',()=>focusOn(''),'x');x.setAttribute('aria-label','Back to all shows');
   b.replaceChildren(avatar(p),t,pop(own?'See my page ›':'See '+p.name+'’s page ›',()=>nav('person',p.id),'big'),x)}
@@ -100,7 +127,7 @@ function board(){
   const w=a.filter(x=>x.n&&x.r===1);
   $('lead').textContent=!w.length?'No shows yet':w.length>2?w.length+' tied with '+w[0].n:w.map(x=>x.p.id===me?'You':x.p.name).join(' & ')+': '+w[0].n+(w[0].n===1?' show':' shows')}
 const wide=matchMedia('(min-width:1000px)'),fit=()=>{$('board').open=wide.matches};fit();wide.addEventListener('change',fit);
-function group(g){people=g.people;if(W&&!people.some(p=>p.id===W))W='';plans=g.plans;about=g.about||[];ratings=g.ratings||[];past=g.past||[];fests=g.fests||[];me=g.me||'';groups=g.groups||[];if(g.group){sess.group=g.group;const x=here();if(x&&sess.code!==x.code){sess.code=x.code}keep()}chrome()}
+function group(g){people=g.people;if(W&&!people.some(p=>p.id===W))W='';plans=g.plans;about=g.about||[];ratings=g.ratings||[];past=g.past||[];fests=g.fests||[];extras=g.extras||[];me=g.me||'';groups=g.groups||[];if(g.group){sess.group=g.group;const x=here();if(x&&sess.code!==x.code){sess.code=x.code}keep()}chrome()}
 function say(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>e.hidden=true,5000)}
 const msg=e=>String(e&&e.message||e).replace(/^(Error|Exception): /,'');
 async function plan(id,st){const snap=info(id);
@@ -188,7 +215,7 @@ function settings(){
   panel(g.own?'Group settings':g.emoji+' '+g.name,...kids,row(pop('Back',groupsPanel)))}
 $('gbtn').onclick=groupsPanel;
 async function sync(){if(document.hidden||!all.length||$('dlg').open||typing()||Object.keys(busy).length)return;const v=ver;
-  try{const g=await api('getGroup');if(v===ver&&JSON.stringify([g.people,g.plans,g.about||[],g.ratings||[],g.past||[],g.fests||[]])!==JSON.stringify([people,plans,about,ratings,past,fests])){group(g);draw()}}catch(e){}}
+  try{const g=await api('getGroup');if(v===ver&&JSON.stringify([g.people,g.plans,g.about||[],g.ratings||[],g.past||[],g.fests||[],g.extras||[]])!==JSON.stringify([people,plans,about,ratings,past,fests,extras])){group(g);draw()}}catch(e){}}
 setInterval(sync,60000);document.addEventListener('visibilitychange',sync);
 function calendar(b){
   const n={};b.forEach(s=>n[s.date]=(n[s.date]||0)+1);
@@ -208,18 +235,20 @@ function draw(){
   if(view.v!=='home')return page();
   const b=base();if(D&&!b.some(s=>s.date===D))D='';calendar(b);
   const r=D?b.filter(s=>s.date===D):b,L=$('list'),by=new Map,y0=scrollY;
-  r.forEach(s=>by.has(s.date)?by.get(s.date).push(s):by.set(s.date,[s]));
+  if(K){const x=r.map(s=>[s,sale(s)]).filter(x=>x[1]).sort((a,b)=>a[1].d-b[1].d).map(x=>x[0]);if(x.length)by.set('sale',x)}
+  r.filter(s=>!K||!sale(s)).forEach(s=>by.has(s.date)?by.get(s.date).push(s):by.set(s.date,[s]));
   document.querySelectorAll('#chips button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.g===G));
   $('count').textContent=r.length+(r.length===1?' show':' shows')+(D?' on '+fmt(D,{weekday:'long',month:'long',day:'numeric'}):'');
-  $('clear').hidden=!(G||V||Q||D||N||F||W);$('any').setAttribute('aria-pressed',F);crew();board();$('fresh').setAttribute('aria-pressed',N);
+  $('clear').hidden=!(G||V||Q||D||N||F||W||K||X);$('soon').setAttribute('aria-pressed',K);$('soon').hidden=!soon.length;$('soon').textContent='Tickets TBA: '+soon.length;
+  const nx=new Set(extras.filter(x=>!over(x.s)).map(x=>x.s)).size;$('spare').hidden=!nx&&!X;$('spare').textContent='Extra tickets: '+nx;$('spare').setAttribute('aria-pressed',X);$('soonnote').hidden=!K;$('any').setAttribute('aria-pressed',F);crew();board();$('fresh').setAttribute('aria-pressed',N);
   const want=[];if(!r.length)want.push(el('p','empty',N&&!all.some(s=>s.isNew)?'No new shows have been added since Sunday. The daily scan adds them here as they are announced.':W&&who(W)&&!(G||V||Q||D||N)?(W===me?'You have':who(W).name+' has')+' no upcoming plans yet.':F?'No plans here yet. Tap Interested or Going on a show to add one.':'No shows match. Try another genre or clear the filters.'));
-  const old=new Map([...L.children].filter(w=>w.k).map(w=>[w.k,w])),state=s=>JSON.stringify([s.id,s.isNew,me,busy[s.id],clash(s).map(f=>f.i+f.a+f.b),plans.filter(p=>p.s===s.id).map(p=>[p.st,who(p.p)])]);
+  const old=new Map([...L.children].filter(w=>w.k).map(w=>[w.k,w])),state=s=>JSON.stringify([s.id,s.isNew,me,busy[s.id],extras.filter(x=>x.s===s.id).map(x=>x.p),s.status,clash(s).map(f=>f.i+f.a+f.b),plans.filter(p=>p.s===s.id).map(p=>[p.st,who(p.p)])]);
   [...by].slice(0,shown).forEach(([k,ss])=>{
     const id=k+ss.map(s=>s.id).join(),was=old.get(id);
     if(was){[...was.lastChild.children].forEach((a,i)=>{const n=state(ss[i]);if(a.k===n)return;
         const f=[...a.querySelectorAll('button,a')].indexOf(document.activeElement),b=ticket(ss[i]);b.k=n;a.replaceWith(b);if(f>=0){const e=b.querySelectorAll('button,a')[f];if(e)e.focus({preventScroll:true})}});return want.push(was)}
     const w=el('section','day'),g=el('div','tks');w.k=id;
-    w.append(el('h2','',fmt(k,{weekday:'short',month:'short',day:'numeric'})+(k.slice(0,4)!==today.slice(0,4)?', '+k.slice(0,4):'')),g);
+    w.append(el('h2','',k==='sale'?'Dates to know':fmt(k,{weekday:'short',month:'short',day:'numeric'})+(k!=='sale'&&k.slice(0,4)!==today.slice(0,4)?', '+k.slice(0,4):'')),g);
     ss.forEach(s=>{const a=ticket(s);a.k=state(s);g.append(a)});want.push(w)});
   const keep=new Set(want);want.forEach((w,i)=>{while(L.children[i]&&L.children[i]!==w&&!keep.has(L.children[i]))L.children[i].remove();if(L.children[i]!==w)L.insertBefore(w,L.children[i]||null)});
   while(L.children.length>want.length)L.lastChild.remove();
@@ -230,9 +259,10 @@ $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 $('more').onclick=()=>{shown+=20;draw()};
 $('q').oninput=e=>{Q=e.target.value.trim().toLowerCase();draw()};
 $('ven').onchange=e=>{V=e.target.value;draw()};
-$('fresh').onclick=()=>{N=!N;D='';shown=20;draw()};
-$('any').onclick=()=>{F=!F;W='';D='';shown=20;draw()};
-$('clear').onclick=()=>{N=F=false;if(W)cur=home0||cur;G=V=Q=D=W='';$('q').value=$('ven').value='';draw()};
+$('fresh').onclick=()=>{K=X=false;N=!N;D='';shown=20;draw()};
+$('any').onclick=()=>{K=X=false;F=!F;W='';D='';shown=20;draw()};
+$('soon').onclick=()=>{K=!K;X=N=false;D='';shown=20;draw()};$('spare').onclick=()=>{X=!X;K=F=N=false;W='';D='';shown=20;draw()};
+$('clear').onclick=()=>{N=F=K=X=false;if(W)cur=home0||cur;G=V=Q=D=W='';$('q').value=$('ven').value='';draw()};
 
 const viaServer=(path,params)=>api('findMusic',path,params);
 // Music lookup, from Crate Debate (Apple’s iTunes Search API)
@@ -642,9 +672,10 @@ load().then(({shows:s,info:m,group:gr})=>{
   raw=s;group(gr);
   const wk=new Date();wk.setDate(wk.getDate()-wk.getDay());const since=key(wk);
   all=s.filter(x=>x.status==='onsale'&&x.date>=today).map(x=>({...x,g:genre(x),isNew:!x.baseline&&x.first_seen>=since})).sort((a,b)=>a.date.localeCompare(b.date)||a.venue.localeCompare(b.venue));
-  months=[today.slice(0,7),...all.map(x=>x.date.slice(0,7))];
+  soon=s.filter(x=>x.status==='soon'&&x.date>=today).map(x=>({...x,g:genre(x),isNew:!x.baseline&&x.first_seen>=since})).sort((a,b)=>a.date.localeCompare(b.date)||a.venue.localeCompare(b.venue));
+  months=[today.slice(0,7),...both().map(x=>x.date.slice(0,7))];
   const vs=[...new Set(all.map(x=>x.venue))].sort(),c={};all.forEach(x=>c[x.g]=(c[x.g]||0)+1);
-  vs.forEach(v=>{const o=el('option','',v);o.value=v;$('ven').append(o)});
+  [...new Set(both().map(x=>x.venue))].sort().forEach(v=>{const o=el('option','',v);o.value=v;$('ven').append(o)});
   const gs=[ART,DJ,...Object.keys(c).filter(g=>g!==ART&&g!==DJ).sort()].filter(g=>c[g]);
   const chip=(g,t)=>{const b=el('button','pop',t);if(g)b.style.setProperty('--c',stock(g));b.dataset.g=g;b.onclick=()=>{G=G===g?'':g;shown=20;draw()};$('chips').append(b)};
   chip('','All');$('fresh').textContent='Added since Sunday: '+all.filter(x=>x.isNew).length;gs.forEach(g=>chip(g,g+' '+c[g]));

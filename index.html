@@ -28,17 +28,21 @@
  <details id="board"><summary><h2>Leaderboard</h2><span id="lead"></span></summary><ol id="ranks"></ol><p id="rule">Honor system: a show you marked Going counts the day after it happens.</p></details>
  <div class="col">
  <div class="tools">
-  <div class="chips" id="chips" role="group" aria-label="Genre"></div>
-  <div class="quick"><button class="pop" id="fresh" aria-pressed="false">Added since Sunday</button><button class="pop" id="any" aria-pressed="false">Friends’ plans</button><button class="pop" id="festbtn">My festivals</button><button class="pop" id="mebtn">Join or sign in</button></div>
-  <div id="crew" role="group" aria-label="Friends" hidden></div>
-  <div id="whobar" hidden></div>
-  <div class="row"><input class="in" id="q" type="search" placeholder="Search artist or venue" aria-label="Search artist or venue"><select class="in" id="ven" aria-label="Venue"><option value="">All venues</option></select></div>
+  <section class="box" aria-labelledby="fh"><h3 id="fh">Find a show</h3>
+   <div class="row"><input class="in" id="q" type="search" placeholder="Search artist or venue" aria-label="Search artist or venue"><select class="in" id="ven" aria-label="Venue"><option value="">All venues</option></select></div>
+   <div class="chips" id="chips" role="group" aria-label="Genre"></div>
+   <div class="quick only" role="group" aria-label="Show only"><span>Show only</span><button class="pop" id="fresh" aria-pressed="false">Added since Sunday</button><button class="pop" id="soon" aria-pressed="false" hidden></button><button class="pop" id="spare" aria-pressed="false" hidden></button></div>
+  </section>
+  <section class="box" id="fam" aria-labelledby="mh"><div class="fh"><h3 id="mh">Rave fam</h3><div class="quick mine"><button class="pop" id="any" aria-pressed="false">Friends’ plans</button><button class="pop" id="festbtn">My festivals</button><button class="pop" id="mebtn">Join or sign in</button></div></div>
+   <div id="crew" role="group" aria-label="Friends" hidden></div>
+   <div id="whobar" hidden></div>
+  </section>
   <div id="state"><span id="count" aria-live="polite"></span><button class="lk" id="clear" hidden>Clear filters</button></div>
  </div>
- <div id="list"></div><button class="pop" id="more" hidden>Show more dates</button>
+ <p id="soonnote" hidden>Shows with a sale date come first. For the rest, we haven’t been able to confirm tickets, so some may be on sale already.</p><div id="list"></div><button class="pop" id="more" hidden>Show more dates</button>
  </div>
 </main>
-<footer><div class="wrap">Artist shows and DJ sets are split by venue: electronic music at a concert venue is an artist show, and at a nightclub it is a DJ set. Only the groups you share with can see your plans. Listings can change, so check the ticket page before you go. <span id="ver">Version: groups 1.</span></div></footer>
+<footer><div class="wrap">Artist shows and DJ sets are split by venue: electronic music at a concert venue is an artist show, and at a nightclub it is a DJ set. Only the groups you share with can see your plans. Listings can change, so check the ticket page before you go. <span id="ver">Version: groups 2.</span></div></footer>
 </div>
 <section id="page" hidden><div class="wrap"><div class="bk"><button class="pop" id="back">‹ All shows</button><button class="pop theme"></button></div><div id="pg"></div></div></section>
 <dialog id="dlg" aria-label="Profile and groups"><div id="dc"></div></dialog>

@@ -157,6 +157,15 @@ a.st:hover{text-decoration:underline;text-decoration-thickness:3px;text-underlin
 .res small{font-size:14px;color:var(--soft);display:block}
 .src{font-size:14px;color:var(--t3);margin-top:16px}
 .full{grid-column:1/-1}
+.sale{padding-left:10px;border-left:4px solid var(--perf)}.tk p.sale.set{border-color:var(--acc);font-size:15px}.sale b{display:block;font-weight:900;font-size:19px;font-stretch:80%;line-height:1.15}
+@media(max-width:760px){.bd{padding-right:8px}.plan{gap:9px 5px}.plan .pop{padding:0 6px;font-size:13px}}
+.xt{background:var(--acc);color:var(--acct);padding:5px 12px 5px 8px}.xt .av.s{border-color:var(--acc)}#soonnote{max-width:62ch;margin-top:6px}
+/* the two boxes above the shows */
+.box{display:grid;gap:14px}.box h3{font-size:26px}#fam{border-top:2px solid var(--line);padding-top:20px;margin-top:6px;gap:8px}
+.fh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.only{align-items:center;gap:8px 10px}.only>span{font-weight:700;color:var(--t3);margin-right:2px}.only .pop{min-height:40px;padding:0 12px;font-size:15px;border-radius:22px}
+.mine .pop{min-height:40px;padding:0 12px;font-size:15px}
+@media(max-width:760px){.box .chips{margin-block:-8px}.box .row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.only>span{width:100%;margin-bottom:-4px}.only .pop,.mine .pop{min-height:44px}.mine{width:100%;display:grid;grid-template-columns:repeat(3,auto);gap:6px}.mine .pop{padding:0 4px;font-size:14px}}
 /* festivals */
 .tk p.clash{margin-top:10px;padding:7px 10px;border:2px solid var(--stamp);color:var(--stamp);font-weight:700;font-size:14px;width:fit-content;max-width:100%}.tk.gng p.clash{padding-right:10px}.clash b{display:block;font-weight:900;font-size:16px;font-stretch:80%}
 #fests{scroll-margin-top:14px}.fr{padding-block:11px;border-top:1px solid var(--line)}.fr:first-of-type{border-top:0}.fr b,.fb b{display:block;font-size:18px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.fr small,.fb small{font-size:14px;color:var(--soft);display:block;margin-top:2px}.fr .who{margin-top:6px;font-size:14px}.fr .av.s,.fb .av.s{border-color:var(--paper)}
